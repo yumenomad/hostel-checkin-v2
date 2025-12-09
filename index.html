@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ホステル チェックイン</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/react-dom.production.min.js"></script>
+  <script>
+    const { useState } = React;
+    function App() {
+      const [input, setInput] = useState('');
+      const [result, setResult] = useState(null);
+      const [error, setError] = useState('');
+      const [guests, setGuests] = useState([]);
+      const [uploadMode, setUploadMode] = useState(true);
+      const [passwordInput, setPasswordInput] = useState('');
+      const [authenticated, setAuthenticated] = useState(false);
+      const ADMIN_PASSWORD = '1234';
+
+      const handleFileUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const lines = event.target.result.trim().split('\n');
+            const guestList = lines.slice(1).map(line => {
+              const v = line.split(',').map(x => x.trim());
+              return v[0] ? {reservationNumber: v[0], lastNameEng: v[1], firstNameEng: v[2], nameJp: v[3], nights: v[4], roomType: v[5], roomNumber: v[6], bedNumber: v[7], pinCode: v[8], fullNameEng: `${v[1]} ${v[2]}`} : null;
+            }).filter(g => g);
+            setGuests(guestList);
+            setUploadMode(false);
+          } catch (err) {
+            setError('ファイル読み込みエラー');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const handlePasswordSubmit = () => {
+        if (passwordInput === ADMIN_PASSWORD) {
+          setAuthenticated(true);
+          setPasswordInput('');
+          setError('');
+        } else {
+          setError('パスワードが正しくありません');
+          setPasswordInput('');
+        }
+      };
+
+      const normalizeText = (text) => {
+        if (!text) return '';
+        let n = text.toLowerCase().trim().replace(/\s+/g, '');
+        const map = {'ア':'あ','イ':'い','ウ':'う','エ':'え','オ':'お','カ':'か','キ':'き','ク':'く','ケ':'け','コ':'こ','サ':'さ','シ':'し','ス':'す','セ':'せ','ソ':'そ','タ':'た','チ':'ち','ツ':'つ','テ':'て','ト':'と','ナ':'な','ニ':'に','ヌ':'ぬ','ネ':'ね','ノ':'の','ハ':'は','ヒ':'ひ','フ':'ふ','ヘ':'へ','ホ':'ほ','マ':'ま','ミ':'み','ム':'む','メ':'め','モ':'も','ヤ':'や','ユ':'ゆ','ヨ':'よ','ラ':'ら','リ':'り','ル':'る','レ':'れ','ロ':'ろ','ワ':'わ','ヲ':'を','ン':'ん','ガ':'が','ギ':'ぎ','グ':'ぐ','ゲ':'げ','ゴ':'ご','ザ':'ざ','ジ':'じ','ズ':'ず','ゼ':'ぜ','ゾ':'ぞ','ダ':'だ','ヂ':'ぢ','ヅ':'づ','デ':'で','ド':'ど','バ':'ば','ビ':'び','ブ':'ぶ','ベ':'べ','ボ':'ぼ','パ':'ぱ','ピ':'ぴ','プ':'ぷ','ペ':'ぺ','ポ':'ぽ','ァ':'ぁ','ィ':'ぃ','ゥ':'ぅ','ェ':'ぇ','ォ':'ぉ','ャ':'ゃ','ュ':'ゅ','ョ':'ょ','ッ':'っ','ー':'','ヽ':'','ヾ':''};
+        Object.entries(map).forEach(([k,v]) => n = n.replace(new RegExp(k,'g'),v));
+        return n.replace(/[ー\-]/g,'');
+      };
+
+      const handleSearch = () => {
+        setError('');
+        setResult(null);
+        if (!input.trim()) {
+          setError('名前または予約番号を入力してください');
+          return;
+        }
+        const ni = normalizeText(input);
+        const found = guests.find(g => g.reservationNumber.toLowerCase() === input.toLowerCase() || normalizeText(g.fullNameEng).includes(ni) || ni.includes(normalizeText(g.fullNameEng)) || normalizeText(g.nameJp).includes(ni) || ni.includes(normalizeText(g.nameJp)));
+        setResult(found || null);
+        if (!found) setError('予約情報が見つかりません');
+      };
+
+      const handleKeyPress = (e) => {
+        if (e.key === 'Enter') {
+          uploadMode && !authenticated ? handlePasswordSubmit() : handleSearch();
+        }
+      };
+
+      if (uploadMode && !authenticated) {
+        return <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4"><div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md"><h1 className="text-2xl font-bold text-center mb-2">🔒 管理者認証</h1><p className="text-center text-gray-600 mb-6">パスワードを入力</p><input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} onKeyPress={handleKeyPress} placeholder="パスワード" className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 text-lg" autoFocus /><button onClick={handlePasswordSubmit} className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg">認証</button>{error && <div className="mt-6 p-4 bg-red-100 text-red-700 rounded-lg text-center">{error}</div>}</div></div>;
+      }
+
+      if (uploadMode && authenticated) {
+        return <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4"><div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md"><h1 className="text-3xl font-bold text-center mb-2">セットアップ</h1><div className="border-2 border-dashed border-blue-300 rounded-lg p-8 text-center"><label><span className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg cursor-pointer inline-block">CSVファイルを選択</span><input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" /></label></div><button onClick={() => setAuthenticated(false)} className="w-full mt-4 text-gray-600 text-sm">ログアウト</button></div></div>;
+      }
+
+      return <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4"><div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md"><h1 className="text-3xl font-bold text-center mb-2">チェックイン</h1><p className="text-center text-gray-600 mb-6">予約番号または名前を入力</p><input type="text" value={input} onChange={(e) => setInput(e.target.value)} onKeyPress={handleKeyPress} placeholder="例: RES001 または Yamada" className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 text-lg" autoFocus /><button onClick={handleSearch} className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg">検索</button>{error && <div className="mt-6 p-4 bg-red-100 text-red-700 rounded-lg">{error}</div>}{result && <div className="mt-6 p-6 bg-green-50 border-2 border-green-400 rounded-lg"><h2 className="text-xl font-bold text-green-700 mb-4">✓ チェックイン情報</h2><div className="space-y-3"><p className="text-sm text-gray-600">名前: <span className="font-semibold">{result.fullNameEng}</span></p><p className="text-sm text-gray-600">宿泊日数: <span className="font-semibold">{result.nights}泊</span></p><p className="text-sm text-gray-600">部屋タイプ: <span className="font-semibold">{result.roomType}</span></p><p className="text-2xl font-bold text-green-700 mt-3">部屋: {result.roomNumber} ベッド: {result.bedNumber}</p><p className="text-sm text-gray-600 pt-3 border-t">暗証番号</p><p className="text-3xl font-bold text-green-600">{result.pinCode}</p></div><button onClick={() => {setInput(''); setResult(null);}} className="w-full mt-4 bg-gray-300 text-gray-800 font-bold py-2 rounded-lg">新規検索</button></div>}</div></div>;
+    }
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
